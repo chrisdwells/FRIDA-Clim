@@ -27,7 +27,8 @@ csvs = glob.glob('../../data/frida_clim_output/*.csv')
 
 # default - choose all experiments
 # expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs]
-expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs if 'esm-1pct-brch-' in os.path.basename(f)]
+# expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs if 'esm-1pct-brch-' in os.path.basename(f)]
+expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs if 'allGHG-s' in os.path.basename(f)]
 
 #%%
 # build in exceptions - don't want CO2 or CH4 conc if it's conc-driven for that species
@@ -116,7 +117,6 @@ m_to_cm = 100
 
 rcmip_from_frida_dict = {
     "Atmospheric Concentrations|CH4": load_frida("CH4 Forcing.Atmospheric CH4 Concentration"),
-    # "Atmospheric Concentrations|N2O": load_frida("N2O Forcing.Atmospheric N2O Concentration"),
     
     "Carbon Flux|Land|Decomposition": scale_units(load_frida("soil carbon decay.Total litter to soil carbon"), factor = GtC_to_MtCO2),
     "Carbon Flux|Land|Heterotrophic Respiration|Litter": scale_units(load_frida("soil carbon emissions.litter emissions GtC"), factor = GtC_to_MtCO2),
@@ -138,9 +138,6 @@ rcmip_from_frida_dict = {
                                 signed(scale_units(load_frida("Terrestrial Carbon Balance.Annual carbon uptake in peatlands"), factor = GtC_to_MtCO2), -1.0),
                                 ),
     
-    # dont want as no product pool?
-    # "Carbon Flux|Land|Product Decomposition": scale_units(load_frida("Forest.timber"), factor = GtC_to_MtCO2),      
-    # "Carbon Flux|Land|Product Production": scale_units(load_frida("Forest.timber"), factor = GtC_to_MtCO2), 
     "Carbon Flux|Land|Other": add_many( 
                             scale_units(load_frida("Forest.Forest burned biomass emissions"), factor = GtC_to_MtCO2), 
                             scale_units(load_frida("Grass.animal grazing"), factor = GtC_to_MtCO2), 
@@ -269,8 +266,8 @@ rcmip_from_frida_dict = {
 
 
 for expt in expts:
-    # if os.path.exists(f"../../data/processed_rcmip/frida_rcmip_output_{expt}.csv"):
-    #     continue
+    if os.path.exists(f"../../data/processed_rcmip/frida_rcmip_output_{expt}.csv"):
+        continue
 
     all_rows = []
     df_in = pd.read_csv(f'../../data/frida_clim_output/{expt}.csv')
