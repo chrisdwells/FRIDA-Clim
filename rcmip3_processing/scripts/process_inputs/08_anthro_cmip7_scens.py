@@ -26,8 +26,10 @@ start_year = 1750
 end_year = 2500
 n_years = end_year - start_year + 1
 
-scens = ['scen7-H', 'scen7-HL', 'scen7-M', 'scen7-ML', 'scen7-L', 'scen7-VL', 
-         'scen7-LN', 'esm-allGHG-scen7-H-CH4L', 'esm-allGHG-scen7-L-CH4H']
+scens = [
+        'scen7-H', 'scen7-HL', 'scen7-M', 'scen7-ML', 'scen7-L', 'scen7-VL', 
+        'scen7-LN', 'esm-allGHG-scen7-H-CH4L', 'esm-allGHG-scen7-L-CH4H',
+         ]
 
 # Make the HFC emissions back-calculated from concentrations
 # Note this is a bit hacky - you have to use a modified version of fill_from.py (in utils/)

@@ -1,14 +1,41 @@
 import pandas as pd
 import numpy as np
 import copy
+import os
+import sys
+import importlib.util
+from pathlib import Path
 
 from fair import FAIR
 from fair.io import read_properties
 from fair.interface import fill, initialise
-import os
 from dotenv import load_dotenv
+
+# note we have to add solar and volcanic ERFs for hist-ext to the csv to get
+# fill to work right; they aren't used ultimately (though we assume we use
+# scenario natural ERFs for this expt)
+
 load_dotenv()
 
+# note this is a bit hacky - you have to use a modified version of fill_from.py (in utils/)
+modified_file = (
+    Path(__file__).resolve().parents[1]
+    / "utils"
+    / "fill_from.py"
+)
+
+spec = importlib.util.spec_from_file_location(
+    "fair.io.fill_from",
+    modified_file
+)
+
+modified_fill_from = importlib.util.module_from_spec(spec)
+sys.modules["fair.io.fill_from"] = modified_fill_from
+spec.loader.exec_module(modified_fill_from)
+
+FAIR.fill_from_rcmip = modified_fill_from.fill_from_rcmip
+
+#%%
 # makes the csvs with anthropogenic forcings for hist and the ssps - emissions,
 # including HFCs via HFC134a-eq, plus Montreal gas ERF and effect on EESC.
 
@@ -37,13 +64,12 @@ ssps = [#'ssp119', 'ssp126', 'ssp245', 'ssp370', 'ssp434',
         # 'ssp460', 'ssp534-over', 'ssp585', 
         # 'esm-allGHG-ssp370-lowNTCF', 'esm-allGHG-ssp370-lowCH4', 
         # 'esm-allGHG-ssp370-lowNTCF-HighCH4',
-        'methanemip-TM-allGHG', 'methanemip-TM+BC-allGHG',
+        # 'methanemip-TM-allGHG', 'methanemip-TM+BC-allGHG',
         # 'esm-allGHG-ssp534-over-highCH4',
         # 'esm-allGHG-ssp585-lowCH4',
         ]
 
 # Make the HFC emissions back-calculated from concentrations
-# Note this is a bit hacky - you have to use a modified version of fill_from.py (in utils/)
 
 f_gases = ['CF4', 'C2F6', 'C3F8', 'c-C4F8', 'C4F10', 'C5F12',
        'C6F14', 'C6F14', 'C7F16', 'C8F18', 'NF3', 'SF6', 'SO2F2', 'HFC-125',
@@ -156,6 +182,18 @@ scen_specific_specs_to_remove = {
     'methanemip-TM+BC-allGHG':['Solar', 'Volcanic'],
     }
 
+
+
+ems_species = {
+    'Emissions|CH4': 'Emissions.Total CH4 Emissions',
+    'Emissions|CO': 'Emissions.CO Emissions',
+    'Emissions|CO2|Energy and Industrial Processes': 'Emissions.CO2 Emissions from Fossil use',
+    'Emissions|N2O': 'Emissions.Total N2O Emissions',
+    'Emissions|NOx': 'Emissions.Total NOx Emissions',
+    'Emissions|Sulfur': 'Emissions.Total SO2 Emissions',
+    'Emissions|VOC': 'Emissions.VOC Emissions',
+}
+
 for scen in ssps:
         
     f = FAIR()
@@ -222,19 +260,6 @@ for scen in ssps:
     
     
     # process the other emissions and combine into csvs
-    
-    
-    ems_species = {
-        'Emissions|CH4': 'Emissions.Total CH4 Emissions',
-        'Emissions|CO': 'Emissions.CO Emissions',
-        'Emissions|CO2|Energy and Industrial Processes': 'Emissions.CO2 Emissions from Fossil use',
-        'Emissions|N2O': 'Emissions.Total N2O Emissions',
-        'Emissions|NOx': 'Emissions.Total NOx Emissions',
-        'Emissions|Sulfur': 'Emissions.Total SO2 Emissions',
-        'Emissions|VOC': 'Emissions.VOC Emissions',
-    }
-    
-    
     
     df_ssp = pd.DataFrame()
     df_ssp['Year'] = np.arange(start_year, end_year+1)
@@ -334,10 +359,14 @@ for scen in ssps:
     df_ssp_ghg_conc.to_csv(f'{outdir}/{scen}.csv')
 
 #%%
-for scen in ['historical', 'historical-cmip6', 'hist-GHG', 'hist-aer', 'hist-CO2']:
+for scen in ['hist-ext']:#, 'historical', 'historical-cmip6', 'hist-GHG', 'hist-aer', 'hist-CO2']:
     
     end_year = hist_end_year
     hist_n_years = n_years_hist
+    if scen == 'hist-ext':
+        end_year = 2500
+        hist_n_years = end_year - start_year + 1
+        
     if 'cmip6' in scen:
         end_year = cmip6_hist_end_year
         hist_n_years = n_years_cmip6_hist
@@ -366,7 +395,7 @@ for scen in ['historical', 'historical-cmip6', 'hist-GHG', 'hist-aer', 'hist-CO2
     
     f.allocate()
     f.fill_species_configs()
-    
+        
     f.fill_from_rcmip(emissions_file=f'{indir}/rcmip_phase3_emissions_{rcmip_version}.csv',
                       concentration_file=f'{indir}/rcmip_phase3_concentrations_{rcmip_version}.csv',
                       forcing_file=f'{indir}/rcmip_phase3_forcing_{rcmip_version}.csv')
@@ -458,6 +487,10 @@ for scen in ['historical', 'historical-cmip6', 'hist-GHG', 'hist-aer', 'hist-CO2
     df_hist = df_hist.join(ems_df)
     df_hist = df_hist.rename(columns=ems_species)
         
+    if scen == 'hist-ext':
+        # ensure 2022 is repeated - this isn't the case for HFCs, Montreal by default
+        df_hist.loc[df_hist.index > 2022] = df_hist.loc[2022].values
+            
 
     # make conc-driven first as hist-aer,ghg,co2 only have this
     df_ghg_conc = copy.deepcopy(df_hist)
@@ -492,7 +525,7 @@ for scen in ['historical', 'historical-cmip6', 'hist-GHG', 'hist-aer', 'hist-CO2
     
     df_ghg_conc.to_csv(f'{outdir}/{scen}.csv')
     
-    if scen in ['hist-GHG', 'hist-aer', 'hist-CO2']:
+    if scen in ['hist-ext', 'hist-GHG', 'hist-aer', 'hist-CO2']:
         continue
     
     scen_name = scen.replace('historical', 'hist') # ems-driven historical are esm-hist...

@@ -213,7 +213,7 @@ rcmip_from_frida_dict = {
 
     "Surface Air Temperature Change": load_frida("Energy Balance Model.Surface Temperature Anomaly"),
     "Surface Ocean Temperature Change": add_many( 
-                    scale_units(load_frida_offset("Ocean.Warm surface ocean temperature", 170, 1750), factor = warm_ocean_frac),
+                    scale_units(load_frida_offset("Ocean.Warm surface ocean temperature", 1750, 1750), factor = warm_ocean_frac),
                     scale_units(load_frida_offset("Ocean.Cold surface ocean temperature", 1750, 1750), factor = (1 - warm_ocean_frac)),
         ),
     

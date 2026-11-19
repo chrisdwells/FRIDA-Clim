@@ -24,7 +24,17 @@ expts = [
     "esm-flat10", "esm-flat10-zec", "esm-flat10-cdr", "esm-flat10-nz", "esm-flat10-rev",
     "esm-flat7.5", "esm-flat7.5-cdr", "esm-flat7.5-zec", "esm-flat7.5-nz",
     "esm-flat7.5-rev", "esm-flat20", "esm-flat20-cdr", "esm-flat20-zec", "esm-flat20-nz",
-    "esm-flat20-rev", "methanemip-TM-allGHG", "methanemip-TM+BC-allGHG"
+    "esm-flat20-rev", "methanemip-TM-allGHG", "methanemip-TM+BC-allGHG",
+    
+    "VL-CF", "esm-VL-CF", "esm-allGHG-VL-CF", "esm-VL-CTAP", "esm-allGHG-VL-CTAP", 
+    "esm-ML-CTAP", "esm-allGHG-ML-CTAP", "esm-HL-CTAP", "esm-allGHG-HL-CTAP", 
+    "esm-VL-CF-CTAP", "esm-allGHG-VL-CF-CTAP", "esm-allGHG-ssp2com",   
+    
+    "hist-ext", "esm-hist-ext", "esm-hist-ext-CO2pulse", "esm-hist-ext-cdr-pulse", 
+    "hist-ext-carbon", "hist-ext-climstep-carbon", "abrupt-2xCO2-bgc", "abrupt-2xCO2-rad", 
+    "hist-co2-bgc", "esm-pi-pulse500", "esm-pi-pulse500-bgc", "esm-up2p0", "esm-up2p0gwl2p0", 
+    "esm-up2p0gwl4p0", "esm-up2p0-gwl2p0-50y-dn2p0", "esm-up2p0-gwl4p0-50y-dn2p0", 
+    "esm-up2p0-gwl4p0-50y-dn2p0-gwl2p0"    
          ]
 
 os.makedirs("../../data/frida_clim_output/", exist_ok=True)
