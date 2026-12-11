@@ -28,7 +28,29 @@ csvs = glob.glob('../../data/frida_clim_output/*.csv')
 # default - choose all experiments
 # expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs]
 # expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs if 'esm-1pct-brch-' in os.path.basename(f)]
-expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs if 'allGHG-s' in os.path.basename(f)]
+# expts = [os.path.splitext(os.path.basename(f))[0] for f in csvs if 'allGHG-s' in os.path.basename(f)]
+ 
+
+#%%
+scens_keep = ["VL-CF", "esm-VL-CF", "esm-allGHG-VL-CF", "esm-VL-CTAP", "esm-allGHG-VL-CTAP", 
+    "esm-ML-CTAP", "esm-allGHG-ML-CTAP", "esm-HL-CTAP", "esm-allGHG-HL-CTAP", 
+    "esm-VL-CF-CTAP", "esm-allGHG-VL-CF-CTAP", "esm-allGHG-ssp2com",   
+    
+    "hist-ext", "esm-hist-ext", "esm-hist-ext-CO2pulse", "esm-hist-ext-cdr-pulse", 
+    "hist-ext-carbon", "hist-ext-climstep-carbon", "abrupt-2xCO2-bgc", "abrupt-2xCO2-rad", 
+    "hist-co2-bgc", "esm-pi-pulse500", "esm-pi-pulse500-bgc", "esm-up2p0", "esm-up2p0gwl2p0", 
+    "esm-up2p0gwl4p0", "esm-up2p0-gwl2p0-50y-dn2p0", "esm-up2p0-gwl4p0-50y-dn2p0", 
+    "esm-up2p0-gwl4p0-50y-dn2p0-gwl2p0",
+    
+    "esm-allGHG-ssp2com-cmip7", "esm-ssp2com-cmip7", "ssp2com-cmip7"]
+
+expts = [
+    os.path.splitext(os.path.basename(f))[0]
+    for f in csvs
+    if any(s in os.path.basename(f) for s in scens_keep)
+]
+
+expts = [e for e in expts if e != "hist-ext_CO2_emissions"]
 
 #%%
 # build in exceptions - don't want CO2 or CH4 conc if it's conc-driven for that species
@@ -41,7 +63,12 @@ for expt in expts:
         skip_vars[expt].append('Atmospheric Concentrations|CO2')
     if 'esm-1pct-brch' not in expt:
         skip_vars[expt].append('Emissions|CO2')
- 
+    if expt in ["hist-ext-carbon", "hist-ext-climstep-carbon", "hist-ext"]:
+        skip_vars[expt].extend([
+            "Net Flux to Atmosphere|CO2",
+            "Effective Radiative Forcing|Anthropogenic|CO2",
+        ])
+    
 def load_frida(var):
     def process(df):
         var_out = np.full((len(df['Year']), output_ensemble_size), np.nan)

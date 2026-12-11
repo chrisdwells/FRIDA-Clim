@@ -3673,7 +3673,7 @@ Atmospheric_CO2_Concentration_1750</eqn>
 				<units>ppm</units>
 			</aux>
 			<aux name="Switch CO2 rad">
-				<eqn>0</eqn>
+				<eqn>1</eqn>
 				<units>dmnl</units>
 			</aux>
 			<aux name="Switch CO2 bcg">

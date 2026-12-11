@@ -34,7 +34,9 @@ expts = [
     "hist-ext-carbon", "hist-ext-climstep-carbon", "abrupt-2xCO2-bgc", "abrupt-2xCO2-rad", 
     "hist-co2-bgc", "esm-pi-pulse500", "esm-pi-pulse500-bgc", "esm-up2p0", "esm-up2p0gwl2p0", 
     "esm-up2p0gwl4p0", "esm-up2p0-gwl2p0-50y-dn2p0", "esm-up2p0-gwl4p0-50y-dn2p0", 
-    "esm-up2p0-gwl4p0-50y-dn2p0-gwl2p0"    
+    "esm-up2p0-gwl4p0-50y-dn2p0-gwl2p0",
+    
+    "esm-allGHG-ssp2com-cmip7", "esm-ssp2com-cmip7", "ssp2com-cmip7",
          ]
 
 os.makedirs("../../data/frida_clim_output/", exist_ok=True)

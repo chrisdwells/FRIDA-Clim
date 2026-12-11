@@ -12,8 +12,8 @@ import os
 from dotenv import load_dotenv
 load_dotenv()
 
-# makes the csvs with anthropogenic forcings for the protocol v3.0 extra
-# scenarios - ie PolMIP and WIEMIP
+# makes the csvs with anthropogenic forcings for the protocol v3.0 extra CTAP
+# scenarios - have to construct them as per the protocol
 
 
 # note this is a bit hacky - you have to use a modified version of fill_from.py (in utils/)
@@ -39,12 +39,191 @@ FAIR.fill_from_rcmip = modified_fill_from.fill_from_rcmip
 rcmip_version = os.getenv("RCMIP_VERSION")
 rcmip_version_folder = rcmip_version.replace(".", "_").upper()
 
-indir = '../../../scenariomip_files/rcmip-phase-3-scenariomip-main/ScenarioMIP'
+# need scenariomip data and the protocol data here
+scenariomip_dir = (
+    '../../../scenariomip_files/rcmip-phase-3-scenariomip-main/ScenarioMIP'
+)
+protocol_dir = (
+    f'../../../RCMIP3_protocol_bundle_{rcmip_version_folder}/'
+    'RCMIP3_input_datafiles'
+)
+
 outdir = '../../data/processed_for_frida'
 
-data_in = pd.read_csv(f'{indir}/rcmip_phase3_emissions_ScenarioMIP_{rcmip_version}.csv')
-conc_in = pd.read_csv(f'{indir}/rcmip_phase3_concentrations_ScenarioMIP_{rcmip_version}.csv')
+# hacky here as the version hasn't been bumped..
 
+data_scenmip = pd.read_csv(
+    f'{scenariomip_dir}/rcmip_phase3_emissions_ScenarioMIP_v3.0.1.csv'
+)
+
+conc_scenmip = pd.read_csv(
+    f'{scenariomip_dir}/rcmip_phase3_concentrations_ScenarioMIP_v3.0.1.csv'
+)
+
+forcing_file = (
+    f'{scenariomip_dir}/rcmip_phase3_forcing_ScenarioMIP_v3.0.1.csv'
+)
+
+
+data_protocol = pd.read_csv(
+    f'{protocol_dir}/rcmip_phase3_emissions_{rcmip_version}.csv'
+)
+
+conc_protocol = pd.read_csv(
+    f'{protocol_dir}/rcmip_phase3_concentrations_{rcmip_version}.csv'
+)
+
+
+data_in = pd.concat(
+    [data_scenmip, data_protocol],
+    ignore_index=True,
+)
+
+conc_in = pd.concat(
+    [conc_scenmip, conc_protocol],
+    ignore_index=True,
+)
+
+#%%
+conc_driven_scens = [
+    "VL-CF",
+    "ssp2com-cmip7",
+]
+
+esm_scens = [
+    "VL-CF",
+    "VL-CTAP",
+    "ML-CTAP",
+    "HL-CTAP",
+    "VL-CF-CTAP",
+    "ssp2com-cmip7",
+]
+
+allghg_scens = [
+    "VL-CF",
+    "VL-CTAP",
+    "ML-CTAP",
+    "HL-CTAP",
+    "VL-CF-CTAP",
+    "ssp2com",
+    "ssp2com-cmip7",
+]
+
+# Everything comes from the parent scenario except fossil CO2,
+# which comes from the CTAP experiment itself.
+
+fossil_co2_var = "Emissions|CO2|Energy and Industrial Processes"
+
+ctap_defs = {
+    "VL-CTAP": {
+        "parent": "scen7-VL",
+        "co2_source": "esm-VL-CTAP",
+    },
+    "ML-CTAP": {
+        "parent": "scen7-ML",
+        "co2_source": "esm-ML-CTAP",
+    },
+    "HL-CTAP": {
+        "parent": "scen7-HL",
+        "co2_source": "esm-HL-CTAP",
+    },
+    "VL-CF-CTAP": {
+        "parent": "VL-CF",
+        "co2_source": "esm-VL-CF-CTAP",
+    },
+}
+
+new_rows = []
+
+for target, defs in ctap_defs.items():
+
+    parent_rows = data_in[
+        data_in["Scenario"] == defs["parent"]
+    ].copy()
+
+    parent_rows = parent_rows[
+        parent_rows["Variable"] != fossil_co2_var
+    ]
+
+    co2_rows = data_in[
+        (data_in["Scenario"] == defs["co2_source"])
+        &
+        (data_in["Variable"] == fossil_co2_var)
+    ].copy()
+
+    if len(parent_rows) == 0:
+        print(f"WARNING: no parent emissions for {target}")
+        continue
+
+    if len(co2_rows) == 0:
+        print(f"WARNING: no CTAP fossil CO2 emissions for {target}")
+        continue
+
+    parent_rows["Scenario"] = target
+    co2_rows["Scenario"] = target
+
+    new_rows.append(
+        pd.concat([parent_rows, co2_rows])
+    )
+
+# special case for ssp2com
+ssp2com_rows = data_in[
+    data_in["Scenario"] == "esm-allGHG-ssp2com"
+].copy()
+
+ssp2com_rows["Scenario"] = "ssp2com"
+
+new_rows.append(ssp2com_rows)
+
+data_in = pd.concat(
+    [data_in] + new_rows,
+    ignore_index=True,
+)
+
+# Concentrations
+# CTAP experiments use concentrations from the corresponding
+# non-CTAP scenario.
+
+conc_aliases = {
+    "VL-CTAP": "scen7-VL",
+    "ML-CTAP": "scen7-ML",
+    "HL-CTAP": "scen7-HL",
+    "VL-CF-CTAP": "VL-CF",
+}
+
+new_rows = []
+
+for target, source in conc_aliases.items():
+
+    rows = conc_in[
+        conc_in["Scenario"] == source
+    ].copy()
+
+    if len(rows) == 0:
+        print(f"WARNING: no concentration data for {source}")
+        continue
+
+    rows["Scenario"] = target
+    new_rows.append(rows)
+
+conc_in = pd.concat(
+    [conc_in] + new_rows,
+    ignore_index=True,
+)
+
+patched_emissions_file = f"{outdir}/tmp_emissions.csv"
+patched_concentration_file = f"{outdir}/tmp_concentrations.csv"
+
+data_in.to_csv(
+    patched_emissions_file,
+    index=False,
+)
+
+conc_in.to_csv(
+    patched_concentration_file,
+    index=False,
+)
+#%%
 start_year = 1750
 end_year = 2500
 n_years = end_year - start_year + 1
@@ -59,6 +238,7 @@ scens = [
         "HL-CTAP", 
         "VL-CF-CTAP", 
         "ssp2com",   
+        "ssp2com-cmip7",
         
          ]
 
@@ -183,7 +363,7 @@ scen_specific_specs_to_remove = {
     "HL-CTAP":['Solar', 'Volcanic'], 
     "VL-CF-CTAP":['Solar', 'Volcanic'], 
     "ssp2com":['Solar', 'Volcanic'],   
-    
+    "ssp2com-cmip7": ['Solar', 'Volcanic'],
     }
 
 for scen in scens:
@@ -210,10 +390,12 @@ for scen in scens:
     f.allocate()
     f.fill_species_configs()
     
-    f.fill_from_rcmip(emissions_file=f'{indir}/rcmip_phase3_emissions_ScenarioMIP_{rcmip_version}.csv',
-                      concentration_file=f'{indir}/rcmip_phase3_concentrations_ScenarioMIP_{rcmip_version}.csv',
-                      forcing_file=f'{indir}/rcmip_phase3_forcing_ScenarioMIP_{rcmip_version}.csv')
-    
+    f.fill_from_rcmip(
+                emissions_file=patched_emissions_file,
+                concentration_file=patched_concentration_file,
+                forcing_file=forcing_file,
+    )
+        
     
     initialise(f.concentration, f.species_configs['baseline_concentration'])
     initialise(f.forcing, 0)
@@ -309,11 +491,12 @@ for scen in scens:
 
 
     # output full ems-driven
-    df_ssp.to_csv(f'{outdir}/esm-allGHG-{scen}.csv')
     
-    #%%
+    if scen in allghg_scens:
+        df_ssp.to_csv(f'{outdir}/esm-allGHG-{scen}.csv')
+    
     # ssp2com only has allGHG
-    if 'ssp2com' in scen:
+    if scen == 'ssp2com':
         continue
     
     # make with non-CO2 conc (ie CH4, N2O) for esm-ssp (except the CH4 variants which are only allGHG)
@@ -337,13 +520,15 @@ for scen in scens:
     ]
     df_ssp_nonCO2_conc['CH4 Forcing.Atmos CH4 exogenous'] = process_df(df_ch4, year_cols)
     
-    df_ssp_nonCO2_conc.to_csv(f'{outdir}/esm-{scen}.csv')
-
-    # and make with CO2, CH4, N2O conc for ssp ie conc-driven
-    # but only for "VL-CF"
-    if scen != "VL-CF":
-        continue
+    if scen in esm_scens:
+        df_ssp_nonCO2_conc.to_csv(f'{outdir}/esm-{scen}.csv')
         
+    # and make with CO2, CH4, N2O conc for ssp ie conc-driven
+    # but only for conc driven
+    
+    if scen not in conc_driven_scens:
+        continue
+
     df_ssp_ghg_conc = copy.deepcopy(df_ssp_nonCO2_conc)
     
     df_ssp_ghg_conc = df_ssp_ghg_conc.drop(columns=[
@@ -357,6 +542,6 @@ for scen in scens:
     ]
     
     df_ssp_ghg_conc['CO2 Forcing.Atmos CO2 exogenous'] = process_df(df_co2, year_cols)
-    
+        
     df_ssp_ghg_conc.to_csv(f'{outdir}/{scen}.csv')
-
+        
